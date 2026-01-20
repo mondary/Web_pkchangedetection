@@ -61,6 +61,16 @@ foreach ($sites as $site) {
         // Mettre à jour la date de changement
         $stmt = $db->prepare("UPDATE sites SET last_check = datetime('now'), last_change = datetime('now') WHERE id = ?");
         $stmt->execute([$site['id']]);
+    } elseif (!$lastSnapshot) {
+        // Premier snapshot
+        $snapshotFile = $site['id'] . '_' . time() . '.txt';
+        file_put_contents(SNAPSHOTS_PATH . $snapshotFile, $cleanContent);
+
+        $stmt = $db->prepare("INSERT INTO snapshots (site_id, content_hash, snapshot_file) VALUES (?, ?, ?)");
+        $stmt->execute([$site['id'], $newHash, $snapshotFile]);
+
+        $stmt = $db->prepare("UPDATE sites SET last_check = datetime('now') WHERE id = ?");
+        $stmt->execute([$site['id']]);
     } else {
         // Juste mettre à jour la date de vérification
         $stmt = $db->prepare("UPDATE sites SET last_check = datetime('now') WHERE id = ?");

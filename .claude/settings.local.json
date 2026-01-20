@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install)",
+      "Bash(bash:*)",
+      "Bash(php -l:*)",
+      "Bash(php index.php:*)",
+      "WebFetch(domain:mondary.design)",
+      "Bash(lftp -u \"mondarl\",\"kJFQS29B6vn8\" \"ftp.cluster128.hosting.ovh.net\" <<'EOF'\nset ssl:verify-certificate no\nset ftp:passive-mode on\ncd /www/pk/pkchangedetection\nput -O /www/pk/pkchangedetection /Users/clm/Documents/GitHub/WEB/Web_pkchangedetection/index.php\nput -O /www/pk/pkchangedetection /Users/clm/Documents/GitHub/WEB/Web_pkchangedetection/diff.php\nput -O /www/pk/pkchangedetection /Users/clm/Documents/GitHub/WEB/Web_pkchangedetection/compare.php\nput -O /www/pk/pkchangedetection /Users/clm/Documents/GitHub/WEB/Web_pkchangedetection/config.php\nbye\nEOF)",
+      "Bash(lftp:*)"
+    ]
+  }
+}

@@ -46,6 +46,10 @@ if ($snapshot1 && $snapshot2) {
     $content1 = file_get_contents(SNAPSHOTS_PATH . $snapshot1['snapshot_file']);
     $content2 = file_get_contents(SNAPSHOTS_PATH . $snapshot2['snapshot_file']);
 
+    // Décoder les entités HTML des anciens snapshots
+    $content1 = html_entity_decode($content1, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $content2 = html_entity_decode($content2, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
     // Calculer le diff mot par mot
     $diff = TextDiff::compare($content1, $content2);
     $stats = TextDiff::getStats($diff);
@@ -62,9 +66,9 @@ if ($snapshot1 && $snapshot2) {
 <body>
     <div class="container">
         <header>
+            <a href="index.php" class="back-link">&larr; Retour</a>
             <h1>Comparaison</h1>
             <p><?= htmlspecialchars($site['name'] ?: $site['url']) ?></p>
-            <a href="index.php" class="back-link">&larr; Retour</a>
         </header>
 
         <?php if (count($snapshots) < 2): ?>
@@ -115,47 +119,53 @@ if ($snapshot1 && $snapshot2) {
                     <?php endif; ?>
                 </div>
 
-                <!-- Résumé : uniquement les changements avec leur contexte -->
+                <!-- Vue principale : modifications avec contexte -->
                 <div class="diff-container">
-                    <h3>Modifications détectées</h3>
+                    <h3>Modifications detectees</h3>
                     <p class="diff-legend">
-                        <span class="legend-item"><del class="diff-removed">supprimé</del></span>
-                        <span class="legend-item"><ins class="diff-added">ajouté</ins></span>
+                        <span class="legend-item"><del class="diff-removed">supprime</del></span>
+                        <span class="legend-item"><ins class="diff-added">ajoute</ins></span>
                         <span class="legend-item"><span class="context">...contexte...</span></span>
                     </p>
                     <div class="changes-summary">
-                        <?= TextDiff::toChangeSummaryHtml($diff, 6) ?>
+                        <?= TextDiff::toChangeSummaryHtml($diff, 8) ?>
                     </div>
                 </div>
 
-                <!-- Vue complète avec tout le texte -->
-                <details class="diff-details">
-                    <summary>Voir le texte complet avec modifications</summary>
-                    <div class="diff-container">
-                        <div class="diff-unified">
-                            <?= TextDiff::toInlineHtml($diff) ?>
+                <!-- Texte complet avec mots modifiés surlignés -->
+                <div class="diff-container">
+                    <h3>Texte complet</h3>
+                    <div class="diff-unified">
+                        <?= TextDiff::toInlineHtml($diff) ?>
+                    </div>
+                </div>
+
+                <!-- Vue côte-à-côte texte avec couleurs -->
+                <div class="diff-container">
+                    <h3>Comparaison cote a cote</h3>
+                    <div class="content-panels">
+                        <div class="panel panel-before">
+                            <h4>Avant (<?= date('d/m/Y H:i', strtotime($snapshot1['created_at'])) ?>)</h4>
+                            <div class="content-box"><?= TextDiff::toBeforeHtml($diff) ?></div>
+                        </div>
+                        <div class="panel panel-after">
+                            <h4>Après (<?= date('d/m/Y H:i', strtotime($snapshot2['created_at'])) ?>)</h4>
+                            <div class="content-box"><?= TextDiff::toAfterHtml($diff) ?></div>
                         </div>
                     </div>
-                </details>
+                </div>
 
             <?php endif; ?>
 
-            <!-- Vue côte-à-côte (repliable) -->
-            <details class="diff-details">
-                <summary>Voir la comparaison côte-à-côte</summary>
-                <div class="full-content">
-                    <div class="content-panels">
-                        <div class="panel">
-                            <h4>Avant (<?= date('d/m/Y H:i', strtotime($snapshot1['created_at'])) ?>)</h4>
-                            <div class="content-box"><?= nl2br(htmlspecialchars($content1)) ?></div>
-                        </div>
-                        <div class="panel">
-                            <h4>Après (<?= date('d/m/Y H:i', strtotime($snapshot2['created_at'])) ?>)</h4>
-                            <div class="content-box"><?= nl2br(htmlspecialchars($content2)) ?></div>
-                        </div>
+            <!-- Screenshot actuel de la page (via thum.io) -->
+            <div class="diff-container">
+                <h3>Screenshot actuel</h3>
+                <div class="screenshot-single">
+                    <div class="screenshot-container">
+                        <img src="<?= getScreenshotUrl($site['url']) ?>" alt="Screenshot actuel" class="screenshot-img" loading="lazy">
                     </div>
                 </div>
-            </details>
+            </div>
         <?php endif; ?>
     </div>
 </body>

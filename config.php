@@ -76,6 +76,9 @@ function cleanHtml(string $html): string {
     // Convertir en texte
     $text = strip_tags($html);
 
+    // Décoder les entités HTML (&nbsp; -> espace, &eacute; -> é, etc.)
+    $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
     // Nettoyer les espaces multiples
     $text = preg_replace('/\s+/', ' ', $text);
     $text = trim($text);
@@ -108,4 +111,9 @@ function getDiff(string $old, string $new): array {
     }
 
     return $diff;
+}
+
+// Fonction pour générer l'URL de screenshot via thum.io
+function getScreenshotUrl(string $url): string {
+    return 'https://image.thum.io/get/width/1280/' . urlencode($url);
 }

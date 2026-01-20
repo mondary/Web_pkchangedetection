@@ -5,6 +5,10 @@
 
 class TextDiff {
 
+    // Limite de mots pour éviter dépassement mémoire (LCS = O(n*m))
+    // 500 mots max = matrice 250k cellules, compatible hébergement mutualisé
+    const MAX_WORDS = 500;
+
     /**
      * Compare deux textes mot par mot et retourne un HTML avec diff inline
      */
@@ -16,6 +20,14 @@ class TextDiff {
         // Découper en mots
         $oldWords = self::tokenize($old);
         $newWords = self::tokenize($new);
+
+        // Limiter le nombre de mots pour éviter dépassement mémoire
+        if (count($oldWords) > self::MAX_WORDS) {
+            $oldWords = array_slice($oldWords, 0, self::MAX_WORDS);
+        }
+        if (count($newWords) > self::MAX_WORDS) {
+            $newWords = array_slice($newWords, 0, self::MAX_WORDS);
+        }
 
         // Calculer le diff avec LCS
         return self::computeLCS($oldWords, $newWords);
@@ -97,7 +109,6 @@ class TextDiff {
      */
     public static function toInlineHtml(array $diff): string {
         $html = '';
-        $prevType = null;
 
         foreach ($diff as $item) {
             $content = htmlspecialchars($item['content']);
@@ -110,13 +121,106 @@ class TextDiff {
                     $html .= '<del class="diff-removed">' . $content . '</del> ';
                     break;
                 default:
-                    $html .= $content . ' ';
+                    $html .= '<span class="diff-unchanged">' . $content . '</span> ';
             }
-
-            $prevType = $item['type'];
         }
 
         return trim($html);
+    }
+
+    /**
+     * Génère un HTML compact montrant uniquement les modifications (ancien → nouveau)
+     */
+    public static function toCompactHtml(array $diff, int $contextWords = 5): string {
+        $changes = [];
+        $currentGroup = null;
+        $unchangedBuffer = [];
+        $diffLen = count($diff);
+
+        for ($i = 0; $i < $diffLen; $i++) {
+            $item = $diff[$i];
+
+            if ($item['type'] === 'unchanged') {
+                if ($currentGroup !== null) {
+                    // Fin d'un groupe de changements
+                    $currentGroup['contextAfter'] = [];
+                    for ($j = $i; $j < min($i + $contextWords, $diffLen); $j++) {
+                        if ($diff[$j]['type'] === 'unchanged') {
+                            $currentGroup['contextAfter'][] = $diff[$j]['content'];
+                        } else {
+                            break;
+                        }
+                    }
+                    $changes[] = $currentGroup;
+                    $currentGroup = null;
+                }
+                $unchangedBuffer[] = $item['content'];
+                if (count($unchangedBuffer) > $contextWords) {
+                    array_shift($unchangedBuffer);
+                }
+            } else {
+                if ($currentGroup === null) {
+                    $currentGroup = [
+                        'contextBefore' => $unchangedBuffer,
+                        'removed' => [],
+                        'added' => [],
+                        'contextAfter' => []
+                    ];
+                }
+                if ($item['type'] === 'removed') {
+                    $currentGroup['removed'][] = $item['content'];
+                } else {
+                    $currentGroup['added'][] = $item['content'];
+                }
+            }
+        }
+
+        // Dernier groupe
+        if ($currentGroup !== null) {
+            $changes[] = $currentGroup;
+        }
+
+        if (empty($changes)) {
+            return '<p class="no-changes">Aucun changement detecte.</p>';
+        }
+
+        $html = '';
+        foreach ($changes as $change) {
+            $html .= '<div class="change-block">';
+
+            // Contexte avant
+            if (!empty($change['contextBefore'])) {
+                $html .= '<span class="context">...' . htmlspecialchars(implode(' ', $change['contextBefore'])) . '</span> ';
+            }
+
+            // Afficher le changement de manière compacte
+            $removed = implode(' ', $change['removed']);
+            $added = implode(' ', $change['added']);
+
+            if (!empty($removed) && !empty($added)) {
+                // Remplacement : ancien → nouveau
+                $html .= '<span class="diff-replacement">';
+                $html .= '<del class="diff-removed">' . htmlspecialchars($removed) . '</del>';
+                $html .= '<span class="diff-arrow"> → </span>';
+                $html .= '<ins class="diff-added">' . htmlspecialchars($added) . '</ins>';
+                $html .= '</span> ';
+            } elseif (!empty($removed)) {
+                // Suppression seule
+                $html .= '<del class="diff-removed">' . htmlspecialchars($removed) . '</del> ';
+            } elseif (!empty($added)) {
+                // Ajout seul
+                $html .= '<ins class="diff-added">' . htmlspecialchars($added) . '</ins> ';
+            }
+
+            // Contexte après
+            if (!empty($change['contextAfter'])) {
+                $html .= '<span class="context">' . htmlspecialchars(implode(' ', $change['contextAfter'])) . '...</span>';
+            }
+
+            $html .= '</div>';
+        }
+
+        return $html;
     }
 
     /**
@@ -226,5 +330,39 @@ class TextDiff {
         }
 
         return $html;
+    }
+
+    /**
+     * Génère le HTML pour la vue "Avant" (texte original avec suppressions surlignées)
+     */
+    public static function toBeforeHtml(array $diff): string {
+        $html = '';
+        foreach ($diff as $item) {
+            $content = htmlspecialchars($item['content']);
+            if ($item['type'] === 'removed') {
+                $html .= '<del class="diff-removed">' . $content . '</del> ';
+            } elseif ($item['type'] === 'unchanged') {
+                $html .= $content . ' ';
+            }
+            // On ignore les 'added' dans la vue "Avant"
+        }
+        return trim($html);
+    }
+
+    /**
+     * Génère le HTML pour la vue "Après" (nouveau texte avec ajouts surlignés)
+     */
+    public static function toAfterHtml(array $diff): string {
+        $html = '';
+        foreach ($diff as $item) {
+            $content = htmlspecialchars($item['content']);
+            if ($item['type'] === 'added') {
+                $html .= '<ins class="diff-added">' . $content . '</ins> ';
+            } elseif ($item['type'] === 'unchanged') {
+                $html .= $content . ' ';
+            }
+            // On ignore les 'removed' dans la vue "Après"
+        }
+        return trim($html);
     }
 }
